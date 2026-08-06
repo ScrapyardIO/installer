@@ -41,4 +41,21 @@ class ProcessRunner
     {
         return $this->run($command, $cwd) === 0;
     }
+
+    /**
+     * @param  list<string>  $command
+     */
+    public function output(array $command, ?string $cwd = null): ?string
+    {
+        $process = ($this->processFactory)($command, $cwd);
+        $process->run();
+
+        $exitCode = $process->getExitCode();
+
+        if (is_null($exitCode) || $exitCode !== 0) {
+            return null;
+        }
+
+        return trim($process->getOutput());
+    }
 }

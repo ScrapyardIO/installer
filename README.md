@@ -60,7 +60,7 @@ When SDL3 is chosen, after create-project the installer:
 
 When GLFW is chosen, after create-project the installer:
 
-1. Ensures OpenGL is present and installs the GLFW system library when needed
+1. Ensures OpenGL is present and installs GLFW >= 3.4 (apt when new enough; otherwise builds 3.4 from source — Ubuntu 24.04 ships 3.3.10)
 2. Ensures `php-io-extensions/glfw` is installed via PIE (prompts to install PIE if missing)
 3. Runs `composer require microscrap/glfw microscrap/glfw-gfx dept-of-scrapyard-robotics/glfw-display`
 4. Writes the GLFW windowed definition and sets `displays.main` to that driver

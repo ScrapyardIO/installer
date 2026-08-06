@@ -139,6 +139,7 @@ class PieExtensionInstaller
             $steps[] = 'gh attestation verify --owner php /tmp/pie.phar';
         }
 
+        $steps[] = 'if [ ! -d /usr/local/bin ]; then sudo mkdir -p /usr/local/bin; fi';
         $steps[] = 'sudo mv /tmp/pie.phar /usr/local/bin/pie';
         $steps[] = 'sudo chmod +x /usr/local/bin/pie';
 

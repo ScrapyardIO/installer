@@ -3,6 +3,7 @@
 namespace ScrapyardIO\Installer;
 
 use RuntimeException;
+use ScrapyardIO\Installer\Enums\GlfwVersion;
 use ScrapyardIO\Installer\Enums\WindowedDisplayBackend;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\ExecutableFinder;
@@ -70,22 +71,44 @@ class NativeDependencyInstaller
         $output->writeln('Checking for OpenGL...');
         $this->ensureOpenGl($output);
 
-        $output->writeln('Checking for the GLFW system library...');
+        $minimum = GlfwVersion::MINIMUM->value;
+        $output->writeln(sprintf('Checking for GLFW >= %s...', $minimum));
 
-        if ($this->pkgConfigExists('glfw3')) {
-            $output->writeln('<info>GLFW already available.</info>');
+        $installed = $this->pkgConfigModversion('glfw3');
+
+        if (! is_null($installed) && version_compare($installed, $minimum, '>=')) {
+            $output->writeln(sprintf('<info>GLFW %s already available.</info>', $installed));
 
             return;
         }
 
-        $output->writeln('GLFW not found. Installing for this platform...');
-        $this->installPackage('glfw', $output);
+        if (! is_null($installed)) {
+            $output->writeln(sprintf(
+                '<comment>GLFW %s is installed but php-io-extensions/glfw requires >= %s.</comment>',
+                $installed,
+                $minimum,
+            ));
+        } else {
+            $output->writeln('GLFW not found. Installing for this platform...');
+        }
 
-        if (! $this->pkgConfigExists('glfw3')) {
+        $this->installGlfw($output);
+
+        $installed = $this->pkgConfigModversion('glfw3');
+
+        if (is_null($installed)) {
             throw new RuntimeException('GLFW was installed but is still not visible to pkg-config.');
         }
 
-        $output->writeln('<info>GLFW installed.</info>');
+        if (version_compare($installed, $minimum, '<')) {
+            throw new RuntimeException(sprintf(
+                'GLFW %s is still below the required minimum %s after install.',
+                $installed,
+                $minimum,
+            ));
+        }
+
+        $output->writeln(sprintf('<info>GLFW %s ready.</info>', $installed));
     }
 
     protected function ensureOpenGl(OutputInterface $output): void
@@ -135,9 +158,166 @@ class NativeDependencyInstaller
             return false;
         }
 
-        $this->exportHomebrewPkgConfigPath();
+        $this->exportPkgConfigPath();
 
         return $this->processes->succeeds(['pkg-config', '--exists', $module]);
+    }
+
+    protected function pkgConfigModversion(string $module): ?string
+    {
+        if (is_null($this->executableFinder->find('pkg-config'))) {
+            return null;
+        }
+
+        $this->exportPkgConfigPath();
+
+        if (! $this->processes->succeeds(['pkg-config', '--exists', $module])) {
+            return null;
+        }
+
+        $version = $this->processes->output(['pkg-config', '--modversion', $module]);
+
+        return ($version === '' || is_null($version)) ? null : $version;
+    }
+
+    protected function installGlfw(OutputInterface $output): void
+    {
+        if ($this->osFamily === 'Darwin') {
+            $this->installWithBrew(['glfw'], $output);
+
+            $installed = $this->pkgConfigModversion('glfw3');
+            $minimum = GlfwVersion::MINIMUM->value;
+
+            if (! is_null($installed) && version_compare($installed, $minimum, '>=')) {
+                return;
+            }
+
+            $output->writeln(sprintf(
+                '<comment>Homebrew GLFW %s is below %s; building from source...</comment>',
+                $installed ?? 'unknown',
+                $minimum,
+            ));
+            $this->buildGlfwFromSource($output);
+
+            return;
+        }
+
+        if ($this->osFamily === 'Linux') {
+            if (! is_null($this->executableFinder->find('apt-get'))) {
+                $this->installLinuxPackages(['libglfw3-dev'], $output);
+
+                $installed = $this->pkgConfigModversion('glfw3');
+                $minimum = GlfwVersion::MINIMUM->value;
+
+                if (! is_null($installed) && version_compare($installed, $minimum, '>=')) {
+                    return;
+                }
+
+                $output->writeln(sprintf(
+                    '<comment>apt provided GLFW %s which is below %s; building from source...</comment>',
+                    $installed ?? 'unknown',
+                    $minimum,
+                ));
+            }
+
+            $this->buildGlfwFromSource($output);
+
+            return;
+        }
+
+        throw new RuntimeException(sprintf(
+            'Automatic installation of GLFW is not supported on [%s].',
+            $this->osFamily,
+        ));
+    }
+
+    protected function buildGlfwFromSource(OutputInterface $output): void
+    {
+        $minimum = GlfwVersion::MINIMUM->value;
+        $output->writeln(sprintf('Building GLFW %s from source...', $minimum));
+
+        if ($this->osFamily === 'Linux') {
+            $this->installLinuxPackages([
+                'build-essential',
+                'cmake',
+                'git',
+                'libx11-dev',
+                'libxrandr-dev',
+                'libxinerama-dev',
+                'libxcursor-dev',
+                'libxi-dev',
+                'libgl1-mesa-dev',
+            ], $output);
+        } elseif ($this->osFamily === 'Darwin') {
+            if (is_null($this->executableFinder->find('cmake'))) {
+                $this->installWithBrew(['cmake'], $output);
+            }
+
+            if (is_null($this->executableFinder->find('git'))) {
+                throw new RuntimeException('git is required to build GLFW from source.');
+            }
+        } else {
+            throw new RuntimeException(sprintf(
+                'Building GLFW from source is not supported on [%s].',
+                $this->osFamily,
+            ));
+        }
+
+        if (is_null($this->executableFinder->find('cmake'))) {
+            throw new RuntimeException('cmake is required to build GLFW from source.');
+        }
+
+        if (is_null($this->executableFinder->find('git'))) {
+            throw new RuntimeException('git is required to build GLFW from source.');
+        }
+
+        $tmp = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
+            .DIRECTORY_SEPARATOR
+            .'scrapyard-glfw-'
+            .bin2hex(random_bytes(4));
+
+        try {
+            $this->runOrFail(
+                ['git', 'clone', '--branch', '3.4', '--depth', '1', 'https://github.com/glfw/glfw.git', $tmp.'/glfw'],
+                $output,
+                'Failed to clone GLFW 3.4 source.',
+            );
+
+            $this->runOrFail(
+                [
+                    'cmake',
+                    '-S', $tmp.'/glfw',
+                    '-B', $tmp.'/glfw/build',
+                    '-DCMAKE_BUILD_TYPE=Release',
+                    '-DBUILD_SHARED_LIBS=ON',
+                    '-DGLFW_BUILD_EXAMPLES=OFF',
+                    '-DGLFW_BUILD_TESTS=OFF',
+                    '-DGLFW_BUILD_DOCS=OFF',
+                ],
+                $output,
+                'GLFW cmake configure failed.',
+            );
+
+            $this->runOrFail(
+                ['cmake', '--build', $tmp.'/glfw/build', '--parallel'],
+                $output,
+                'GLFW build failed.',
+            );
+
+            $this->runOrFail(
+                ['sudo', 'cmake', '--install', $tmp.'/glfw/build'],
+                $output,
+                'GLFW install failed.',
+            );
+
+            if ($this->osFamily === 'Linux') {
+                $this->processes->run(['sudo', 'ldconfig']);
+            }
+        } finally {
+            $this->processes->run(['rm', '-rf', $tmp]);
+        }
+
+        $this->exportPkgConfigPath();
     }
 
     protected function installPackage(string $package, OutputInterface $output): void
@@ -145,7 +325,6 @@ class NativeDependencyInstaller
         if ($this->osFamily === 'Darwin') {
             $brewPackage = match ($package) {
                 'sdl3' => 'sdl3',
-                'glfw' => 'glfw',
                 'ftdi' => 'libftdi',
                 default => throw new RuntimeException("Unknown native package [{$package}]."),
             };
@@ -158,7 +337,6 @@ class NativeDependencyInstaller
         if ($this->osFamily === 'Linux') {
             $packages = match ($package) {
                 'sdl3' => ['libsdl3-dev'],
-                'glfw' => ['libglfw3-dev'],
                 'ftdi' => ['libftdi1-dev'],
                 default => throw new RuntimeException("Unknown native package [{$package}]."),
             };
@@ -193,7 +371,7 @@ class NativeDependencyInstaller
 
         $command = array_merge(['brew', 'install'], $packages);
         $this->runOrFail($command, $output, sprintf('Failed to install [%s] via Homebrew.', implode(', ', $packages)));
-        $this->exportHomebrewPkgConfigPath();
+        $this->exportPkgConfigPath();
     }
 
     /**
@@ -235,20 +413,19 @@ class NativeDependencyInstaller
         }
     }
 
-    protected function exportHomebrewPkgConfigPath(): void
+    protected function exportPkgConfigPath(): void
     {
-        foreach (['/opt/homebrew/lib/pkgconfig', '/usr/local/lib/pkgconfig'] as $path) {
+        // Prefer /usr/local so a source-built GLFW 3.4 wins over apt's 3.3.x.
+        foreach (['/usr/local/lib/pkgconfig', '/opt/homebrew/lib/pkgconfig'] as $path) {
             if (! is_dir($path)) {
                 continue;
             }
 
             $current = getenv('PKG_CONFIG_PATH') ?: '';
-            $parts = array_filter(explode(':', $current));
-
-            if (! in_array($path, $parts, true)) {
-                array_unshift($parts, $path);
-                putenv('PKG_CONFIG_PATH='.implode(':', $parts));
-            }
+            $parts = array_values(array_filter(explode(':', $current), static fn (string $part): bool => $part !== ''));
+            $parts = array_values(array_filter($parts, static fn (string $part): bool => $part !== $path));
+            array_unshift($parts, $path);
+            putenv('PKG_CONFIG_PATH='.implode(':', $parts));
         }
     }
 }
