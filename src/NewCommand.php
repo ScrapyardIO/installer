@@ -12,6 +12,8 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
+use function Laravel\Prompts\confirm;
+
 #[AsCommand(
     name: 'new',
     description: 'Create a new ScrapyardIO application',
@@ -27,6 +29,7 @@ class NewCommand extends Command
         private ?GpioSetup $gpioSetup = null,
         private ?OptionalPackagesPrompter $optionalPackagesPrompter = null,
         private ?OptionalPackagesSetup $optionalPackagesSetup = null,
+        private ?ProcessRunner $processes = null,
     ) {
         parent::__construct();
 
@@ -38,6 +41,7 @@ class NewCommand extends Command
         $this->gpioSetup ??= new GpioSetup;
         $this->optionalPackagesPrompter ??= new OptionalPackagesPrompter;
         $this->optionalPackagesSetup ??= new OptionalPackagesSetup;
+        $this->processes ??= new ProcessRunner;
     }
 
     protected function configure(): void
@@ -152,7 +156,42 @@ class NewCommand extends Command
 
         $output->writeln(sprintf('<info>Application ready in %s</info>', $directory));
 
+        $this->offerWelcomeSketch($projectDirectory, $input, $output);
+
         return self::SUCCESS;
+    }
+
+    protected function offerWelcomeSketch(string $projectDirectory, InputInterface $input, OutputInterface $output): void
+    {
+        if (! $input->isInteractive()) {
+            return;
+        }
+
+        if (! confirm('Would you like to run the welcome sketch now?', default: true)) {
+            return;
+        }
+
+        $workshop = $projectDirectory.DIRECTORY_SEPARATOR.'workshop';
+
+        if (! is_file($workshop)) {
+            $output->writeln('<error>Could not find workshop in the new application.</error>');
+
+            return;
+        }
+
+        $output->writeln('Running welcome sketch...');
+
+        $exitCode = $this->processes->run(
+            [PHP_BINARY, $workshop, 'sketch', 'welcome'],
+            $projectDirectory,
+            static function (string $type, string $buffer) use ($output): void {
+                $output->write($buffer);
+            },
+        );
+
+        if ($exitCode !== 0) {
+            $output->writeln('<error>Welcome sketch exited with an error.</error>');
+        }
     }
 
     public function getInstallationDirectory(string $name): string

@@ -14,10 +14,8 @@ class PieExtensionInstaller
     public function __construct(
         private ProcessRunner $processes = new ProcessRunner,
         private ?ExecutableFinder $executableFinder = null,
-        private ?ComposerProjectCreator $composer = null,
     ) {
         $this->executableFinder ??= new ExecutableFinder;
-        $this->composer ??= new ComposerProjectCreator;
     }
 
     public function ensureBackend(WindowedDisplayBackend $backend, OutputInterface $output, bool $interactive): void
@@ -85,24 +83,29 @@ class PieExtensionInstaller
 
         $output->writeln('<comment>PIE (PHP Installer for Extensions) was not found on PATH.</comment>');
 
-        if (! $interactive || ! confirm('Install PIE now with Composer global require php/pie?', default: true)) {
+        $hasGh = ! is_null($this->executableFinder->find('gh'));
+        $installCommand = $this->pieInstallCommand($hasGh);
+
+        if (! $interactive || ! confirm('Install PIE now from https://github.com/php/pie?', default: true)) {
             throw new RuntimeException(
-                'PIE is required to install php-io-extensions. Install it with: composer global require php/pie'
+                'PIE is required to install php-io-extensions. Install it with:'."\n".$installCommand
             );
         }
 
-        $composer = $this->composer->findComposer();
-
-        if (is_null($composer)) {
+        if (is_null($this->executableFinder->find('curl'))) {
             throw new RuntimeException(
-                'Composer could not be found. Install Composer first: https://getcomposer.org/download/'
+                'curl is required to install PIE. Install curl, then retry or install PIE manually:'."\n".$installCommand
             );
         }
 
-        $output->writeln('Installing PIE via Composer...');
+        if (! $hasGh) {
+            $output->writeln('<comment>GitHub CLI (gh) not found; skipping PIE attestation verification.</comment>');
+        }
+
+        $output->writeln('Installing PIE...');
 
         $exitCode = $this->processes->run(
-            [$composer, 'global', 'require', 'php/pie'],
+            ['sh', '-c', $installCommand],
             null,
             static function (string $type, string $buffer) use ($output): void {
                 $output->write($buffer);
@@ -110,17 +113,35 @@ class PieExtensionInstaller
         );
 
         if ($exitCode !== 0) {
-            throw new RuntimeException('Failed to install PIE via Composer.');
+            throw new RuntimeException(
+                'Failed to install PIE. Install it manually:'."\n".$this->pieInstallCommand(true)
+            );
         }
 
         $pie = $this->executableFinder->find('pie');
 
         if (is_null($pie)) {
             throw new RuntimeException(
-                'PIE was installed but is not on PATH. Add Composer\'s global bin directory to PATH, then retry.'
+                'PIE was installed to /usr/local/bin/pie but is not on PATH. Ensure /usr/local/bin is on PATH, then retry.'
             );
         }
 
         return $pie;
+    }
+
+    protected function pieInstallCommand(bool $verifyAttestation): string
+    {
+        $steps = [
+            'curl -fL --output /tmp/pie.phar https://github.com/php/pie/releases/latest/download/pie.phar',
+        ];
+
+        if ($verifyAttestation) {
+            $steps[] = 'gh attestation verify --owner php /tmp/pie.phar';
+        }
+
+        $steps[] = 'sudo mv /tmp/pie.phar /usr/local/bin/pie';
+        $steps[] = 'sudo chmod +x /usr/local/bin/pie';
+
+        return implode(" \\\n  && ", $steps);
     }
 }
