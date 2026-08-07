@@ -1,12 +1,18 @@
 # Directory Update Log
 
+## 2026-08-07
+
+* **Creation (draft)**: [New command](core/new-command.md), [Node orchestration](core/node-orchestration.md) — PocketFlow plan-then-execute for `new`; skeleton `scrapyard-io/scrapyard-io:^0.7.0`.
+* **Code**: `NewApplicationCommand` + `Workflows/NewApplication/*`; require `projectsaturnstudios/pocketflow-php` ^0.2 (path repo while unpublished); PHPUnit coverage for creator + flow.
+* **Update**: Index links Core section.
+
 ## 2026-08-06
 
-* **Initialization**: Created OKF v0.2 knowledge bundle for `scrapyard-io/installer` at package root `.okf/`.
-* **Creation**: Orientation — [Installer package](orientation/installer.md), [Questionnaire](orientation/questionnaire.md), [Post-create pipeline](orientation/post-create-pipeline.md), [Failure behavior](orientation/failure-behavior.md).
-* **Creation**: Core — [NewCommand flow](core/new-command.md), [PieExtensionInstaller](core/pie-extension-installer.md), [NativeDependencyInstaller](core/native-dependency-installer.md), [Windowed display setup](core/windowed-display-setup.md), [GPIO setup](core/gpio-setup.md), [Optional packages setup](core/optional-packages-setup.md), [Process and Composer helpers](core/process-and-composer-helpers.md).
-* **Creation**: Conventions — [OKF before code changes](conventions/okf-first.md), [Backed string enums](conventions/backed-string-enums.md).
-* **Creation**: Traps — [Do not install PIE via Composer](traps/pie-via-composer.md), [Ubuntu GLFW is too old](traps/ubuntu-glfw-too-old.md), [Mountain Duck is not execution](traps/mountain-duck-not-execution.md), [Non-interactive flags vs prompts](traps/noninteractive-flags.md).
-* **Creation**: Playbooks — [Extend an optional stack](playbooks/extend-optional-stack.md).
-* **Note**: All new concepts marked `status: draft` pending human verification. Root `AGENTS.md` added; `.gitattributes` updated with `.okf` and `AGENTS.md` `export-ignore`.
-* **Validation**: Two independent `output-validator` passes (accuracy + completeness/packaging) both returned **PASS_WITH_GAPS**; no blocking issues. Follow-ups applied: root index links to section indexes; Mountain Duck trap provenance → `AGENTS.md`; GPIO transport documented as ordered Darwin → arm64 → Linux x86.
+* **Scaffold**: Fresh orchestration rebuild checkout; preserved published installer lives elsewhere / on Packagist.
+* **Creation**: Minimal OKF v0.2 — [Installer package](orientation/installer.md), [Console entrypoint](orientation/console-entrypoint.md).
+* **Code**: `bin/scrapyard-io` boots Symfony Console Application (`0.7.0-dev`) so `php bin/scrapyard-io` shows the default command list. No commands registered yet.
+* **Note**: Concepts marked `status: draft` pending human verification.
+* **Verified (stable)**: Angel verified [Installer package](orientation/installer.md) and [Console entrypoint](orientation/console-entrypoint.md).
+* **Update**: [Console entrypoint](orientation/console-entrypoint.md) — document manual `$app->add` / `addCommand` registration (no Framework auto-discovery). Status returned to `draft` pending re-verify.
+* **Verified (stable)**: Angel re-verified [Console entrypoint](orientation/console-entrypoint.md) after registration docs.
+* **Creation**: [Command lifecycle](conventions/command-lifecycle.md) — Symfony Console hooks (`configure` at construct; `initialize` → `interact` → `execute` at run). Status `draft`.

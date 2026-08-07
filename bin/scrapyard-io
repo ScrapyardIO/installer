@@ -1,18 +1,22 @@
 #!/usr/bin/env php
 <?php
 
+use ScrapyardIO\Installer\Commands\NewApplicationCommand;
+use Symfony\Component\Console\Application;
+
 if (file_exists(__DIR__.'/../../../autoload.php')) {
     require __DIR__.'/../../../autoload.php';
 } else {
     require __DIR__.'/../vendor/autoload.php';
 }
 
-$app = new Symfony\Component\Console\Application('ScrapyardIO Installer', '0.6.0');
+$app = new Application('ScrapyardIO Installer', '0.7.0-dev');
+$app->addCommand(new NewApplicationCommand);
 
-if (method_exists($app, 'addCommand')) {
-    $app->addCommand(new ScrapyardIO\Installer\NewCommand);
-} else {
-    $app->add(new ScrapyardIO\Installer\NewCommand);
+try {
+    exit($app->run());
+} catch (Throwable $e) {
+    fwrite(STDERR, $e->getMessage().PHP_EOL);
+
+    exit(1);
 }
-
-$app->run();

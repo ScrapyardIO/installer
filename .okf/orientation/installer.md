@@ -1,15 +1,13 @@
 ---
 type: Orientation
 title: Installer package
-description: scrapyard-io/installer — global Composer CLI that scaffolds ScrapyardIO apps via scrapyard-io new.
+description: scrapyard-io/installer — global Composer CLI that scaffolds and orchestrates ScrapyardIO app setup.
 resource: .
 tags: [orientation, installer, cli, composer]
-generated: { by: okf-documentation-generator/cursor, at: "2026-08-06T17:06:53Z" }
-status: draft
+generated: { by: cursor, at: "2026-08-06T19:40:00Z" }
+verified: { by: "human:Angel Gonzalez (projectsaturnstudios)", at: "2026-08-06T19:45:00Z" }
+status: stable
 sources:
-  - id: readme
-    resource: README.md
-    title: Package README
   - id: composer
     resource: composer.json
     title: Package name, bin, PHP requirements
@@ -20,35 +18,33 @@ sources:
 
 # What it is
 
-A **Composer global CLI** that creates new ScrapyardIO applications:[^readme]
+A **Composer global CLI** (Symfony Console application, not a full Symfony HTTP app) for creating and setting up ScrapyardIO applications:[^composer][^bin]
 
 ```bash
 composer global require scrapyard-io/installer
-scrapyard-io new some-app
+scrapyard-io
+# or from a checkout:
+php bin/scrapyard-io
 ```
 
-Composer name: `scrapyard-io/installer`. PHP `^8.4|^8.5|^8.6`. Binary: `bin/scrapyard-io` → Symfony Console app registering [`NewCommand`](../core/new-command.md).[^composer][^bin]
+Composer name: `scrapyard-io/installer`. PHP `^8.4|^8.5|^8.6`. Binary: `bin/scrapyard-io`.
 
 Namespace: `ScrapyardIO\Installer\`.
-
-Under the hood, create-project uses skeleton `scrapyard-io/scrapyard-io` with `--remove-vcs --prefer-dist`, then optionally configures windowed displays, GPIO, and extras.
 
 # What it is not
 
 - Not the application skeleton (`scrapyard-io/scrapyard-io`)
 - Not the framework runtime (`scrapyard-io/framework`)
 - Not a GPIO / display / chip-driver package
-- Not a Herd/Valet, database, frontend, or self-update tool (deferred in README)
+- Not a full Symfony Framework (HttpKernel) project
 
 # Related concepts
 
 | Topic | Concept |
 |-------|---------|
-| Prompts / flags | [Questionnaire](questionnaire.md) |
-| Setup order | [Post-create pipeline](post-create-pipeline.md) |
-| Exit / leftover dirs | [Failure behavior](failure-behavior.md) |
-| Command entry | [NewCommand flow](../core/new-command.md) |
+| Bin bootstrap | [Console entrypoint](console-entrypoint.md) |
+| `new` command | [New command](../core/new-command.md) |
+| PocketFlow orchestration | [Node orchestration](../core/node-orchestration.md) |
 
-[^readme]: Package README
 [^composer]: Package name, bin, PHP requirements
 [^bin]: Symfony Console entry point
