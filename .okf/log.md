@@ -2,6 +2,8 @@
 
 ## 2026-08-10
 
+* **Creation (draft)**: [Release-channel watcher](core/release-channel-watcher.md) — Packagist check in `Console\Application::doRun`; 24h cache + `If-Modified-Since`; prompt `composer global update scrapyard-io/installer --with-all-dependencies`; re-exec argv. Opt-out: `SCRAPYARD_IO_INSTALLER_NO_UPDATE_CHECK=1`.
+* **Update**: [Console entrypoint](orientation/console-entrypoint.md) — custom `Console\Application` + watcher before commands.
 * **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux CUDA provider (Metal-style): detect-only Toolkit >= 12 (`CudaToolkitDetector`); hide option when absent; PIE `php-io-extensions/cuda` + `microscrap/cuda-gfx`; GLFW ensured for windows (not CUDA toolkit install).
 * **Creation (draft)**: [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md).
 * **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux SDL3 selectable. Natives: apt `libsdl3-dev` then version gate `Sdl3Version::MINIMUM` (3.4.0); source-build `release-3.4.x` when missing/too old (fixes 0.6 apt-only trap). `isPresent(SDL3)` uses meets-minimum.

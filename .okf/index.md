@@ -26,6 +26,7 @@ Section index: [core/](core/index.md)
 
 * [New command](core/new-command.md) - `scrapyard-io new` create-project ^0.7.0.
 * [Node orchestration](core/node-orchestration.md) - PocketFlow plan-then-execute + shared actions log.
+* [Release-channel watcher](core/release-channel-watcher.md) - Packagist update prompt at CLI top (`composer global update`).
 
 # Conventions
 

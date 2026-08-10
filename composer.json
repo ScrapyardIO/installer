@@ -5,6 +5,7 @@
         "scrapyard-io",
         "installer"
     ],
+    "version": "0.7.1",
     "license": "MIT",
     "authors": [
         {
