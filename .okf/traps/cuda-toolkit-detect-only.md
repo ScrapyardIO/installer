@@ -23,3 +23,5 @@ User expects a CUDA provider on every Linux box. Without NVIDIA CUDA Toolkit **>
 # Rule
 
 Metal-style: **detect only, never install** the CUDA Toolkit. Probe `CUDA_HOME` / `CUDA_PATH` / `/usr/local/cuda` + `version.json` / `version.txt`. Selecting CUDA still may ensure **GLFW** for `cuda-gfx` windows — that is not installing CUDA.
+
+`NativeLibrary::CUDA_TOOLKIT` (`cuda-toolkit`) is listed with other native libraries for catalog / `isPresent()` via `CudaToolkitDetector`. `NativeDependencyInstaller::ensure(CUDA_TOOLKIT)` always throws — no auto-install path.

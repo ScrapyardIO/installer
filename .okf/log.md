@@ -2,6 +2,7 @@
 
 ## 2026-08-10
 
+* **Update**: `NativeLibrary::CUDA_TOOLKIT` (`cuda-toolkit`) catalog entry — `isPresent` via `CudaToolkitDetector`; `ensure()` always throws (never installs). README Native libraries table + note that libs are required as needed per modules/provider; canvas enum list. [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md).
 * **Update**: README — Development section documents `.okf/` purpose (source-only knowledge for humans/agents; `export-ignore`); links index / orientation / core / conventions / traps / log.
 * **Update**: README — “Manual install sources” tables (host tools, native libs, php-io-extensions ecosystem overviews, microscrap / tubes companions).
 * **Creation (draft)**: [Logic-path canvas](orientation/logic-path-canvas.md) — `docs/canvases/installer-logic-path.canvas.tsx` (`export-ignore`); README mermaid + canvas link for visibility.

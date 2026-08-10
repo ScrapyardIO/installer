@@ -814,7 +814,7 @@ export default function ScrapyardInstallerLogicPath() {
             ],
             ["InstallActionType", "ExecuteActionsNode dispatch"],
             ["PhpIoExtension", "PIE package / Herd script mapping"],
-            ["NativeLibrary", "opengl / glfw / sdl3 / vulkan ensure targets"],
+            ["NativeLibrary", "opengl / glfw / sdl3 / vulkan / cuda-toolkit (detect-only)"],
             ["CudaToolkitVersion", "MINIMUM 12.0 for CUDA listing"],
             ["InstallerPackage", "Packagist identity + NO_UPDATE_CHECK env"],
             [

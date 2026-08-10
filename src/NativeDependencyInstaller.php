@@ -3,6 +3,7 @@
 namespace ScrapyardIO\Installer;
 
 use RuntimeException;
+use ScrapyardIO\Installer\Enums\CudaToolkitVersion;
 use ScrapyardIO\Installer\Enums\GlfwVersion;
 use ScrapyardIO\Installer\Enums\NativeLibrary;
 use ScrapyardIO\Installer\Enums\Sdl3Version;
@@ -18,8 +19,10 @@ class NativeDependencyInstaller
         private ?ExecutableFinder $executableFinder = null,
         private string $osFamily = PHP_OS_FAMILY,
         private $outputCallback = null,
+        private ?CudaToolkitDetector $cudaToolkit = null,
     ) {
         $this->executableFinder ??= new ExecutableFinder;
+        $this->cudaToolkit ??= new CudaToolkitDetector($this->osFamily);
     }
 
     public function ensure(NativeLibrary $library): void
@@ -29,6 +32,11 @@ class NativeDependencyInstaller
             NativeLibrary::GLFW => $this->ensureGlfw(),
             NativeLibrary::SDL3 => $this->ensureSdl3(),
             NativeLibrary::VULKAN => $this->ensureVulkan(),
+            NativeLibrary::CUDA_TOOLKIT => throw new RuntimeException(
+                'NVIDIA CUDA Toolkit is detect-only. Install it yourself from https://developer.nvidia.com/cuda-downloads (Toolkit >= '
+                .CudaToolkitVersion::MINIMUM->value
+                .'); the ScrapyardIO installer never installs it.',
+            ),
         };
     }
 
@@ -39,6 +47,7 @@ class NativeDependencyInstaller
             NativeLibrary::GLFW => $this->glfwMeetsMinimum(),
             NativeLibrary::SDL3 => $this->sdl3MeetsMinimum(),
             NativeLibrary::VULKAN => $this->vulkanIsPresent(),
+            NativeLibrary::CUDA_TOOLKIT => $this->cudaToolkit->isAvailable(),
         };
     }
 

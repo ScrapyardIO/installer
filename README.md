@@ -63,8 +63,11 @@ Site base: [https://scrapyard-io.projectsaturnstudios.com](https://scrapyard-io.
 
 ### Native libraries
 
+The installer does **not** install every library up front. It requires (or detects) them **as needed**, depending on the modules and Tubes provider you add during `scrapyard-io new` (for example OpenGL + GLFW for the OpenGL provider, SDL3 for SDL3, Vulkan loader for Vulkan, CUDA Toolkit only when the CUDA provider is selectable).
+
 | Library | Minimum | Manual sources |
 |---------|---------|----------------|
+| CUDA Toolkit | ≥ 12.0 (detect-only) | [NVIDIA CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) — **never** installed by this CLI; Linux host must already have Toolkit ≥ 12 for the CUDA Tubes provider |
 | OpenGL | platform GL | Darwin: Xcode CLT / OpenGL.framework · Linux: distro `libgl1-mesa-dev` (+ EGL as needed) |
 | GLFW | 3.4.0 | [glfw/glfw](https://github.com/glfw/glfw) (installer clones `3.4`) · Homebrew `glfw` · Linux apt `libglfw3-dev` |
 | SDL3 | 3.4.0 | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) `release-3.4.x` · Homebrew `sdl3` · Linux apt `libsdl3-dev` (often too old → source) |

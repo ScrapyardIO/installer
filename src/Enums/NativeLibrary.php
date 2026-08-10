@@ -8,4 +8,6 @@ enum NativeLibrary: string
     case GLFW = 'glfw';
     case SDL3 = 'sdl3';
     case VULKAN = 'vulkan';
+    /** Detect-only; never installed by this CLI. */
+    case CUDA_TOOLKIT = 'cuda-toolkit';
 }
