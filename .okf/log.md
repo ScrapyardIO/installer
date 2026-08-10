@@ -2,7 +2,11 @@
 
 ## 2026-08-10
 
-* **Creation (draft)**: [Release-channel watcher](core/release-channel-watcher.md) — Packagist check in `Console\Application::doRun`; 24h cache + `If-Modified-Since`; prompt `composer global update scrapyard-io/installer --with-all-dependencies`; re-exec argv. Opt-out: `SCRAPYARD_IO_INSTALLER_NO_UPDATE_CHECK=1`.
+* **Update**: README — Development section documents `.okf/` purpose (source-only knowledge for humans/agents; `export-ignore`); links index / orientation / core / conventions / traps / log.
+* **Update**: README — “Manual install sources” tables (host tools, native libs, php-io-extensions ecosystem overviews, microscrap / tubes companions).
+* **Creation (draft)**: [Logic-path canvas](orientation/logic-path-canvas.md) — `docs/canvases/installer-logic-path.canvas.tsx` (`export-ignore`); README mermaid + canvas link for visibility.
+* **Creation (draft)**: [Release-channel watcher](core/release-channel-watcher.md) — Packagist check in `Console\Application::doRun`; 24h cache + `If-Modified-Since`; prompt `composer global require scrapyard-io/installer:^{latest} --with-all-dependencies`; re-exec argv. Opt-out: `SCRAPYARD_IO_INSTALLER_NO_UPDATE_CHECK=1`. Trap: `update` cannot widen `^0.6` → `^0.7`; HTTP falls back when php-curl missing.
+* **Update**: [Release-channel watcher](core/release-channel-watcher.md) — switched from `composer global update` to `require` after gamingpc `^0.6.1` subset failure.
 * **Update**: [Console entrypoint](orientation/console-entrypoint.md) — custom `Console\Application` + watcher before commands.
 * **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux CUDA provider (Metal-style): detect-only Toolkit >= 12 (`CudaToolkitDetector`); hide option when absent; PIE `php-io-extensions/cuda` + `microscrap/cuda-gfx`; GLFW ensured for windows (not CUDA toolkit install).
 * **Creation (draft)**: [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md).

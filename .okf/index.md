@@ -26,7 +26,8 @@ Section index: [core/](core/index.md)
 
 * [New command](core/new-command.md) - `scrapyard-io new` create-project ^0.7.0.
 * [Node orchestration](core/node-orchestration.md) - PocketFlow plan-then-execute + shared actions log.
-* [Release-channel watcher](core/release-channel-watcher.md) - Packagist update prompt at CLI top (`composer global update`).
+* [Release-channel watcher](core/release-channel-watcher.md) - Packagist update prompt at CLI top (`composer global require`).
+* [Logic-path canvas](orientation/logic-path-canvas.md) - Interactive Cursor canvas + README mermaid (`docs/canvases/`, export-ignore).
 
 # Conventions
 
@@ -38,3 +39,4 @@ Section index: [conventions/](conventions/index.md)
 
 * [Linux SDL3 apt too old or missing](traps/linux-sdl3-apt-too-old.md) - Require SDL3 >= 3.4.0; apt then source fallback.
 * [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md) - Detect-only CUDA gate; never install toolkit.
+* [composer global update cannot widen](traps/composer-global-update-cannot-widen.md) - Use `require` to move `^0.6` → `^0.7`.

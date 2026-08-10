@@ -9,5 +9,6 @@
 /.github export-ignore
 /AGENTS.md export-ignore
 /.okf export-ignore
+/docs/canvases export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore

@@ -102,13 +102,15 @@ class PackagistReleaseWatcher
             return;
         }
 
+        // `require` rewrites the global constraint (update cannot widen ^0.6 → ^0.7).
         $exitCode = $this->processRunner->run(
             [
                 $composer,
                 'global',
-                'update',
-                InstallerPackage::COMPOSER->value,
+                'require',
+                $this->requireConstraint($latest),
                 '--with-all-dependencies',
+                '--no-interaction',
             ],
             inheritTty: true,
         );
@@ -235,6 +237,14 @@ class PackagistReleaseWatcher
         return ltrim(trim($version), 'v');
     }
 
+    /**
+     * Widenable Packagist constraint for `composer global require` (e.g. 0.7.1 → scrapyard-io/installer:^0.7.1).
+     */
+    private function requireConstraint(string $latest): string
+    {
+        return InstallerPackage::COMPOSER->value.':^'.$latest;
+    }
+
     private function isComparableStableVersion(string $version): bool
     {
         if ($version === '' || str_contains(strtolower($version), 'dev')) {
@@ -271,10 +281,19 @@ class PackagistReleaseWatcher
      */
     private function defaultHttpClient(string $url, array $headers): array|false
     {
-        if (! function_exists('curl_init')) {
-            return false;
+        if (function_exists('curl_init')) {
+            return $this->httpViaCurl($url, $headers);
         }
 
+        return $this->httpViaStreams($url, $headers);
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @return array{status: int, headers: string, body: string}|false
+     */
+    private function httpViaCurl(string $url, array $headers): array|false
+    {
         $curl = curl_init();
         curl_setopt_array($curl, [
             CURLOPT_URL => $url,
@@ -307,6 +326,53 @@ class PackagistReleaseWatcher
             'status' => $httpCode,
             'headers' => substr((string) $response, 0, $headerSize),
             'body' => substr((string) $response, $headerSize),
+        ];
+    }
+
+    /**
+     * Fallback when php-curl is missing (common on minimal Ubuntu PHP).
+     *
+     * @param  list<string>  $headers
+     * @return array{status: int, headers: string, body: string}|false
+     */
+    private function httpViaStreams(string $url, array $headers): array|false
+    {
+        $timeout = InstallerReleaseChannel::HTTP_TIMEOUT_SECONDS->value;
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'header' => implode("\r\n", $headers),
+                'timeout' => $timeout,
+                'ignore_errors' => true,
+                'follow_location' => 1,
+            ],
+            'ssl' => [
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+            ],
+        ]);
+
+        try {
+            $body = @file_get_contents($url, false, $context);
+        } catch (Throwable) {
+            return false;
+        }
+
+        if ($body === false) {
+            return false;
+        }
+
+        $responseHeaders = $http_response_header ?? [];
+        $statusLine = $responseHeaders[0] ?? 'HTTP/1.1 0';
+        $status = 0;
+        if (preg_match('/\s(\d{3})\s/', $statusLine, $matches) === 1) {
+            $status = (int) $matches[1];
+        }
+
+        return [
+            'status' => $status,
+            'headers' => implode("\r\n", $responseHeaders)."\r\n\r\n",
+            'body' => $body,
         ];
     }
 

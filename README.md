@@ -2,6 +2,101 @@
 
 Composer-based installer for new ScrapyardIO applications (`scrapyard-io/installer` 0.7).
 
+## Logic path
+
+`scrapyard-io new` is PocketFlow plan-then-execute. Interactive CLI runs also hit a Packagist release-channel watcher before any command.
+
+<details>
+<summary>Flow overview (mermaid)</summary>
+
+```mermaid
+flowchart TD
+  bin["bin/scrapyard-io"] --> app["Console Application doRun"]
+  app --> watch["PackagistReleaseWatcher"]
+  watch -->|skip / decline / fail| cmd["new command"]
+  watch -->|confirm yes| require["composer global require installer:^latest"]
+  require --> reexec["re-exec scrapyard-io + argv"]
+  cmd --> flow["NewApplicationFlow"]
+  flow --> resolve["ResolveDirectory"]
+  resolve --> os["DetectOs"]
+  os --> darwin["EnsureDarwinHostTools"]
+  darwin --> linux["EnsureLinuxHostTools"]
+  linux --> cudaDetect["DetectCudaToolkit"]
+  cudaDetect --> tubes["PromptTubesPackage"]
+  tubes -->|skip| planCreate["PlanCreateProject"]
+  tubes -->|configure| provider["PromptTubesProvider"]
+  provider -->|metal| metal["EnsureMetalExtension"]
+  provider -->|sdl3| sdl3["SDL3 lib → ext"]
+  provider -->|open-gl| ogl["OpenGL + GLFW libs/exts"]
+  provider -->|vulkan| vk["Vulkan + GLFW libs/exts"]
+  provider -->|cuda| cuda["GLFW → CUDA ext → GLFW ext"]
+  metal --> queue["QueueTubesPackages"]
+  sdl3 --> queue
+  ogl --> queue
+  vk --> queue
+  cuda --> queue
+  queue --> addons["Prompt / Select Tubes add-ons"]
+  addons --> planCreate
+  planCreate --> planPkgs["PlanAdditionalPackages"]
+  planPkgs --> planCfg["PlanConfigureTubesDefaults"]
+  planCfg --> exec["ExecuteActionsNode"]
+```
+
+</details>
+
+**Interactive canvas (git checkout only):** open [`docs/canvases/installer-logic-path.canvas.tsx`](docs/canvases/installer-logic-path.canvas.tsx) in Cursor. That folder is `export-ignore` and is not shipped in Composer dist packages.
+
+## Manual install sources
+
+Prefer `scrapyard-io new` when you can. These are the upstream / docs sources the installer uses (or detects) so you can install pieces by hand.
+
+Site base: [https://scrapyard-io.projectsaturnstudios.com](https://scrapyard-io.projectsaturnstudios.com) · ecosystem pattern `/ecosystem/{family}/{package}/0.7.x/{page}`.
+
+### Host tools
+
+| Tool | Manual source |
+|------|----------------|
+| Homebrew (macOS) | [https://brew.sh](https://brew.sh) |
+| PIE | [https://github.com/php/pie](https://github.com/php/pie) · `curl -L https://github.com/php/pie/releases/...` (installer downloads latest release) |
+| Zephir (Herd path) | [https://zephir-lang.com](https://zephir-lang.com) / Composer `phalcon/zephir` |
+| CUDA Toolkit ≥ 12 (Linux, detect-only) | [NVIDIA CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) — installer never installs this |
+
+### Native libraries
+
+| Library | Minimum | Manual sources |
+|---------|---------|----------------|
+| OpenGL | platform GL | Darwin: Xcode CLT / OpenGL.framework · Linux: distro `libgl1-mesa-dev` (+ EGL as needed) |
+| GLFW | 3.4.0 | [glfw/glfw](https://github.com/glfw/glfw) (installer clones `3.4`) · Homebrew `glfw` · Linux apt `libglfw3-dev` |
+| SDL3 | 3.4.0 | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) `release-3.4.x` · Homebrew `sdl3` · Linux apt `libsdl3-dev` (often too old → source) |
+| Vulkan | loader + headers | Darwin: Homebrew `molten-vk` + `vulkan-loader` · Linux: apt `libvulkan-dev` · [Vulkan SDK](https://vulkan.lunarg.com/) |
+
+### PHP extensions (`php-io-extensions/*`)
+
+Install via `pie install <package>` (or Herd `install-macos-herd.sh` from the git ref). Docs: ecosystem **overview** pages below.
+
+| Extension | PIE / Composer | Ecosystem docs | Source |
+|-----------|----------------|----------------|--------|
+| metal | `php-io-extensions/metal` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/metal/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/metal) |
+| sdl3 | `php-io-extensions/sdl3` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/sdl3/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/sdl3) |
+| open-gl | `php-io-extensions/open-gl` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/open-gl/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/open-gl) |
+| vulkan | `php-io-extensions/vulkan` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/vulkan/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/vulkan) |
+| cuda | `php-io-extensions/cuda` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/cuda/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/cuda) |
+| glfw | `php-io-extensions/glfw` | Family hub: [php-io-extensions](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions) (package page when published) | [GitHub](https://github.com/php-io-extensions/glfw) |
+
+### Composer companions (post create-project)
+
+| Package | Ecosystem docs | Packagist / source |
+|---------|----------------|--------------------|
+| `scrapyard-io/tubes` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/scrapyard-io/tubes/0.7.x/overview) | [Packagist](https://packagist.org/packages/scrapyard-io/tubes) |
+| `microscrap/metal-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/metal-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/metal-gfx) |
+| `microscrap/sdl3-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/sdl3-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/sdl3-gfx) |
+| `microscrap/ogx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/ogx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/ogx) |
+| `microscrap/vulkan-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/vulkan-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/vulkan-gfx) |
+| `microscrap/cuda-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/cuda-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/cuda-gfx) |
+| `scrapyard-io/autopen` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/scrapyard-io/autopen/0.7.x/overview) | [Packagist](https://packagist.org/packages/scrapyard-io/autopen) |
+| `scrapyard-io/ux` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/scrapyard-io/ux/0.7.x/overview) | [Packagist](https://packagist.org/packages/scrapyard-io/ux) |
+| `scrapyard-io/scrapyard-io` (skeleton) | [Ecosystem hub](https://scrapyard-io.projectsaturnstudios.com/ecosystem) | [Packagist](https://packagist.org/packages/scrapyard-io/scrapyard-io) |
+
 ## Installation
 
 ```bash
@@ -140,3 +235,27 @@ Non-interactive runs without flags skip Tubes.
 composer install
 composer test
 ```
+
+From a checkout: `php bin/scrapyard-io` (after `composer install`).
+
+### Open Knowledge Format (`.okf/`)
+
+This repository includes an **[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog)** bundle at [`.okf/`](.okf/) for **development in source** — not for end users of the Composer dist package.
+
+| Path | Role |
+|------|------|
+| [`.okf/index.md`](.okf/index.md) | Progressive-disclosure entry: start here before changing installer architecture or CLI behavior |
+| [`.okf/orientation/`](.okf/orientation/) | What the package is / console entrypoint / logic-path canvas |
+| [`.okf/core/`](.okf/core/) | `new` command, PocketFlow orchestration, release-channel watcher |
+| [`.okf/conventions/`](.okf/conventions/) | Command lifecycle and contributor conventions |
+| [`.okf/traps/`](.okf/traps/) | Known failure modes (SDL3 apt, CUDA detect-only, Composer constraint widen, …) |
+| [`.okf/log.md`](.okf/log.md) | Chronological knowledge updates |
+
+**Purpose:** give humans and coding agents a durable, linkable map of decisions and traps so changes stay aligned with how `scrapyard-io new` is supposed to work. Prefer `status: stable` concepts; treat `draft` as unverified until a human signs off. When you learn something durable about this package, update the matching concept and append `log.md`.
+
+The `.okf/` tree (and [`AGENTS.md`](AGENTS.md)) are listed in [`.gitattributes`](.gitattributes) as `export-ignore`, so they **do not ship** in Packagist/Composer dist archives — clone the git repo to use them.
+
+Related source-only artifacts:
+
+- [`AGENTS.md`](AGENTS.md) — short agent/contributor rules that point at `.okf/`
+- [`docs/canvases/installer-logic-path.canvas.tsx`](docs/canvases/installer-logic-path.canvas.tsx) — interactive flow canvas (`export-ignore`)

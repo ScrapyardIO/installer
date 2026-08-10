@@ -265,9 +265,10 @@ class PackagistReleaseWatcherTest extends TestCase
             [
                 '/usr/bin/composer',
                 'global',
-                'update',
-                InstallerPackage::COMPOSER->value,
+                'require',
+                InstallerPackage::COMPOSER->value.':^0.7.5',
                 '--with-all-dependencies',
+                '--no-interaction',
             ],
         ], $composerCommands);
         $this->assertSame([

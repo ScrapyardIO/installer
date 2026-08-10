@@ -12,6 +12,7 @@ Before changing installer code or advising on `scrapyard-io new` / post-create s
 4. When you learn something durable about **this package**, update the affected `.okf` concept(s) and append `.okf/log.md`. New/changed concepts stay `status: draft` until a human verifies them.
 5. Keep the `.okf` bundle at the **package root** only — do not nest extra `.okf` folders under `src/` or `tests/`.
 6. Framework, GPIO, display, and native-binding knowledge belongs in those packages’ own docs / `.okf` bundles, not here.
+7. Interactive logic-path canvas: [`docs/canvases/installer-logic-path.canvas.tsx`](docs/canvases/installer-logic-path.canvas.tsx) (`export-ignore` via `.gitattributes`). README embeds a mermaid overview for GitHub/Packagist readers.
 
 ## Package rules (quick)
 
