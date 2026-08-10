@@ -32,3 +32,8 @@ Section index: [core/](core/index.md)
 Section index: [conventions/](conventions/index.md)
 
 * [Command lifecycle](conventions/command-lifecycle.md) - `configure` / `initialize` / `interact` / `execute` hooks.
+
+# Traps
+
+* [Linux SDL3 apt too old or missing](traps/linux-sdl3-apt-too-old.md) - Require SDL3 >= 3.4.0; apt then source fallback.
+* [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md) - Detect-only CUDA gate; never install toolkit.

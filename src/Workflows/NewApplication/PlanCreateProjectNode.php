@@ -20,20 +20,14 @@ class PlanCreateProjectNode extends Node
             throw new RuntimeException('Install directory was not resolved.');
         }
 
-        $actions = [];
+        // Argument-driven / questionnaire extras append INSTALL_PIE_EXTENSION
+        // and additional_packages before this node; create-project stays here.
 
-        // @todo - orchestrate a workflow that interviews the user for additional features
-        //      to be included in the build
-
-        // also @todo - support argument based automated installation
-
-        $actions[] = [
+        return [[
             'type' => InstallActionType::CREATE_PROJECT->value,
             'package' => SkeletonPackage::SCRAPYARD_IO->value,
             'directory' => $prep_res,
-        ];
-
-        return $actions;
+        ]];
     }
 
     public function post(mixed &$shared, mixed $prep_res, mixed $exec_res): mixed

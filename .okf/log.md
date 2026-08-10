@@ -1,5 +1,32 @@
 # Directory Update Log
 
+## 2026-08-10
+
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux CUDA provider (Metal-style): detect-only Toolkit >= 12 (`CudaToolkitDetector`); hide option when absent; PIE `php-io-extensions/cuda` + `microscrap/cuda-gfx`; GLFW ensured for windows (not CUDA toolkit install).
+* **Creation (draft)**: [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md).
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux SDL3 selectable. Natives: apt `libsdl3-dev` then version gate `Sdl3Version::MINIMUM` (3.4.0); source-build `release-3.4.x` when missing/too old (fixes 0.6 apt-only trap). `isPresent(SDL3)` uses meets-minimum.
+* **Creation (draft)**: [Linux SDL3 apt too old or missing](traps/linux-sdl3-apt-too-old.md).
+* **Update**: [Node orchestration](core/node-orchestration.md) — `ProcessRunner` can inherit the controlling TTY for PIE / `sudo` so password prompts work on Linux system PHP; apt `sudo` paths use the same flag.
+* **Update**: [Node orchestration](core/node-orchestration.md) — Linux Tubes prompt omits Metal entirely (`isListedOn`); SDL3 may still show as unavailable until Linux SDL3 lands.
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Linux Tubes OpenGL + Vulkan (shared provider graph with Darwin). `supportsTubesPrompt` includes Linux; `TubesGraphicsProvider::isSelectableOn` gates Metal/SDL3 to Darwin. Linux Vulkan apt (`libvulkan-dev`). `--tubes` defaults to OpenGL on Linux.
+* **Update**: [Node orchestration](core/node-orchestration.md) — Linux host bootstrap after Darwin node: require extension build deps (`phpize`/`php-config`/`make`/`pkg-config`/`curl` + compiler) with pause-and-abort if missing; then ensure PIE (same Auto/Manual/No as macOS).
+* **Code**: `EnsureLinuxHostToolsNode`, `LinuxHostEnvironment`, `LinuxExtensionBuildTool`, shared `HostToolBootstrap` (PIE + ensureTool extracted from Darwin).
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Darwin host bootstrap before Tubes: Homebrew → detect Laravel Herd (skip PIE; require Zephir) or ensure PIE; extension install switches to clone + `install-macos-herd.sh` when Herd is present.
+* **Code**: `EnsureDarwinHostToolsNode`, `DarwinHostEnvironment`, `HerdExtensionInstaller`, `PhpExtensionActionFactory`, `PhpIoExtension`, `HostToolPromptChoice`, `InstallActionType::INSTALL_HERD_EXTENSION`.
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Darwin Vulkan provider path; ensure Homebrew `molten-vk` + `vulkan-loader`, GLFW >= 3.4, `pie install php-io-extensions/vulkan` + `php-io-extensions/glfw` when missing; post-skeleton `microscrap/vulkan-gfx:^0.7.0` + tubes; `WINDOW_DRIVER=vulkan`.
+* **Code**: `EnsureVulkanLibraryNode`, `EnsureVulkanExtensionNode`; `NativeLibrary::VULKAN`; dedicated GLFW node instances for OpenGL vs Vulkan branches; CLI `--tubes-provider=vulkan`.
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Darwin SDL3 provider path; ensure Homebrew `sdl3` + `pie install php-io-extensions/sdl3` when missing; post-skeleton `microscrap/sdl3-gfx:^0.7.0` + tubes; `WINDOW_DRIVER=sdl3`.
+* **Code**: `EnsureSdl3LibraryNode`, `EnsureSdl3ExtensionNode`; `NativeLibrary::SDL3`; `NativeDependencyInstaller::ensureSdl3`; flow branch + CLI `--tubes-provider=sdl3`.
+
+## 2026-08-09
+
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — after Tubes packages are queued, confirm + multiselect Tubes add-ons (`scrapyard-io/autopen`, `scrapyard-io/ux`); CLI `--tubes-addons` / `--no-tubes-addons`.
+* **Update**: [Node orchestration](core/node-orchestration.md) — after Tubes packages, `PlanConfigureTubesDefaultsNode` / `TubesConfigWriter` sets app `config/tubes.php` + `WINDOW_DRIVER` to the selected provider so `canvas-window-demo` opens the installed stack.
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — OpenGL provider path; per-node OpenGL lib, GLFW lib, `ext-opengl`, `ext-glfw`; post-skeleton `microscrap/ogx:^0.7.0` + tubes; Metal remains selectable.
+* **Code**: `EnsureOpenGlLibraryNode`, `EnsureGlfwLibraryNode`, `EnsureOpenGlExtensionNode`, `EnsureGlfwExtensionNode`; `NativeDependencyInstaller`; enums `NativeLibrary`, `GlfwVersion`; provider branch in `NewApplicationFlow`.
+* **Update**: [Node orchestration](core/node-orchestration.md), [New command](core/new-command.md) — Darwin Tubes interview; Metal-only provider; PIE before create-project; `additional_packages` require after skeleton; CLI `--tubes` / `--no-tubes` / `--tubes-provider`.
+* **Code**: `DetectOsNode`, `PromptTubesPackageNode`, `PromptTubesProviderNode`, `EnsureMetalExtensionNode`, `QueueTubesPackagesNode`, `PlanAdditionalPackagesNode`; `PieExtensionInstaller`, `ComposerPackageInstaller`, `ProcessRunner`; enums `OperatingSystemFamily`, `TubesGraphicsProvider`, `TubesPromptAction`; expanded `InstallActionType`.
+
 ## 2026-08-07
 
 * **Creation (draft)**: [New command](core/new-command.md), [Node orchestration](core/node-orchestration.md) — PocketFlow plan-then-execute for `new`; skeleton `scrapyard-io/scrapyard-io:^0.7.0`.

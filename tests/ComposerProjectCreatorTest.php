@@ -24,6 +24,6 @@ class ComposerProjectCreatorTest extends TestCase
             '--prefer-dist',
         ], $command);
 
-        $this->assertSame('scrapyard-io/scrapyard-io:^0.7.0', SkeletonPackage::SCRAPYARD_IO->value);
+        $this->assertSame('scrapyard-io/scrapyard-io:^0.7', SkeletonPackage::SCRAPYARD_IO->value);
     }
 }
