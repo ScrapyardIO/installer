@@ -21,7 +21,13 @@ flowchart TD
   resolve --> os["DetectOs"]
   os --> darwin["EnsureDarwinHostTools"]
   darwin --> linux["EnsureLinuxHostTools"]
-  linux --> cudaDetect["DetectCudaToolkit"]
+  linux --> promptGpio["PromptIntegratedCircuits"]
+  promptGpio -->|skip| cudaDetect["DetectCudaToolkit"]
+  promptGpio -->|configure| gpioImpl["Select GPIO implementations"]
+  gpioImpl --> gpioExt["Ensure posi / ftdi extensions"]
+  gpioExt --> gpioProto["Select POSIX / FTDI protocols"]
+  gpioProto --> queueGpio["QueueGpioPackages"]
+  queueGpio --> cudaDetect
   cudaDetect --> tubes["PromptTubesPackage"]
   tubes -->|skip| planCreate["PlanCreateProject"]
   tubes -->|configure| provider["PromptTubesProvider"]
@@ -85,11 +91,21 @@ Install via `pie install <package>` (or Herd `install-macos-herd.sh` from the gi
 | vulkan | `php-io-extensions/vulkan` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/vulkan/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/vulkan) |
 | cuda | `php-io-extensions/cuda` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/cuda/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/cuda) |
 | glfw | `php-io-extensions/glfw` | Family hub: [php-io-extensions](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions) (package page when published) | [GitHub](https://github.com/php-io-extensions/glfw) |
+| posi | `php-io-extensions/posi` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/posi/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/posi) |
+| ftdi | `php-io-extensions/ftdi` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/php-io-extensions/ftdi/0.7.x/overview) | [GitHub](https://github.com/php-io-extensions/ftdi) |
 
 ### Composer companions (post create-project)
 
 | Package | Ecosystem docs | Packagist / source |
 |---------|----------------|--------------------|
+| `scrapyard-io/gpio-framework` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/scrapyard-io/gpio-framework/0.7.x/overview) | [Packagist](https://packagist.org/packages/scrapyard-io/gpio-framework) |
+| `microscrap/posix` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/posix/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/posix) |
+| `microscrap/uart` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/uart/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/uart) |
+| `microscrap/i2c` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/i2c/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/i2c) |
+| `microscrap/spi` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/spi/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/spi) |
+| `microscrap/gpio` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/gpio/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/gpio) |
+| `microscrap/ftdi` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/ftdi/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/ftdi) |
+| `microscrap/mpsse` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/mpsse/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/mpsse) |
 | `scrapyard-io/tubes` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/scrapyard-io/tubes/0.7.x/overview) | [Packagist](https://packagist.org/packages/scrapyard-io/tubes) |
 | `microscrap/metal-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/metal-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/metal-gfx) |
 | `microscrap/sdl3-gfx` | [overview](https://scrapyard-io.projectsaturnstudios.com/ecosystem/microscrap/sdl3-gfx/0.7.x/overview) | [Packagist](https://packagist.org/packages/microscrap/sdl3-gfx) |

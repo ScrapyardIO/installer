@@ -3,7 +3,7 @@
 namespace ScrapyardIO\Installer\Enums;
 
 /**
- * php-io-extensions used by Tubes graphics providers.
+ * php-io-extensions used by Tubes graphics providers and GPIO transports.
  */
 enum PhpIoExtension: string
 {
@@ -13,6 +13,8 @@ enum PhpIoExtension: string
     case VULKAN = 'vulkan';
     case GLFW = 'glfw';
     case CUDA = 'cuda';
+    case POSI = 'posi';
+    case FTDI = 'ftdi';
 
     public function piePackage(): string
     {
@@ -23,6 +25,8 @@ enum PhpIoExtension: string
             self::VULKAN => 'php-io-extensions/vulkan',
             self::GLFW => 'php-io-extensions/glfw',
             self::CUDA => 'php-io-extensions/cuda',
+            self::POSI => 'php-io-extensions/posi',
+            self::FTDI => 'php-io-extensions/ftdi',
         };
     }
 
@@ -35,6 +39,8 @@ enum PhpIoExtension: string
             self::VULKAN => 'https://github.com/php-io-extensions/vulkan.git',
             self::GLFW => 'https://github.com/php-io-extensions/glfw.git',
             self::CUDA => 'https://github.com/php-io-extensions/cuda.git',
+            self::POSI => 'https://github.com/php-io-extensions/posi.git',
+            self::FTDI => 'https://github.com/php-io-extensions/ftdi.git',
         };
     }
 
@@ -45,6 +51,10 @@ enum PhpIoExtension: string
 
     public function herdInstallScript(): string
     {
-        return 'install-macos-herd.sh';
+        // POSI/FTDI ship install-macos.sh today; gfx extensions use the Herd wrapper.
+        return match ($this) {
+            self::POSI, self::FTDI => 'install-macos.sh',
+            default => 'install-macos-herd.sh',
+        };
     }
 }

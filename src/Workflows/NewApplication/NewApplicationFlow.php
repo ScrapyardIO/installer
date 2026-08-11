@@ -26,6 +26,10 @@ class NewApplicationFlow
      * @param  callable(string): bool|null  $extensionLoadedCallback
      * @param  callable(): bool|null  $tubesAddonsConfirmCallback
      * @param  callable(array<string, string>): list<string>|null  $tubesAddonsSelectCallback
+     * @param  callable(): bool|null  $gpioConfirmCallback
+     * @param  callable(array<string, string>, \ScrapyardIO\Installer\Enums\OperatingSystemFamily, \ScrapyardIO\Installer\Enums\CpuArchitecture): list<string>|null  $gpioImplementationsSelectCallback
+     * @param  callable(array<string, string>): list<string>|null  $gpioPosixProtocolsSelectCallback
+     * @param  callable(array<string, string>): string|null  $gpioFtdiProtocolSelectCallback
      */
     public function __construct(
         private ?Filesystem $filesystem = null,
@@ -43,6 +47,10 @@ class NewApplicationFlow
         private ?HerdExtensionInstaller $herdExtensions = null,
         private ?LinuxHostEnvironment $linuxHost = null,
         private ?CudaToolkitDetector $cudaToolkitDetector = null,
+        private $gpioConfirmCallback = null,
+        private $gpioImplementationsSelectCallback = null,
+        private $gpioPosixProtocolsSelectCallback = null,
+        private $gpioFtdiProtocolSelectCallback = null,
     ) {
         $this->filesystem ??= new Filesystem;
         $this->projectCreator ??= new ComposerProjectCreator;
@@ -85,6 +93,13 @@ class NewApplicationFlow
         $detectOs = new DetectOsNode;
         $ensureDarwinHost = new EnsureDarwinHostToolsNode($darwinHost);
         $ensureLinuxHost = new EnsureLinuxHostToolsNode($linuxHost);
+        $promptGpio = new PromptIntegratedCircuitsNode($this->gpioConfirmCallback);
+        $selectGpioImplementations = new SelectGpioImplementationsNode($this->gpioImplementationsSelectCallback);
+        $ensurePosi = new EnsurePosiExtensionNode($this->extensionLoadedCallback);
+        $selectPosixProtocols = new SelectPosixGpioProtocolsNode($this->gpioPosixProtocolsSelectCallback);
+        $ensureFtdi = new EnsureFtdiExtensionNode($this->extensionLoadedCallback);
+        $selectFtdiProtocol = new SelectFtdiProtocolNode($this->gpioFtdiProtocolSelectCallback);
+        $queueGpio = new QueueGpioPackagesNode;
         $detectCuda = new DetectCudaToolkitNode($this->cudaToolkitDetector);
         $promptTubes = new PromptTubesPackageNode($this->tubesConfirmCallback);
         $promptProvider = new PromptTubesProviderNode($this->tubesProviderSelectCallback);
@@ -134,7 +149,19 @@ class NewApplicationFlow
             $herdExtensions,
         );
 
-        $resolve->next($detectOs)->next($ensureDarwinHost)->next($ensureLinuxHost)->next($detectCuda)->next($promptTubes);
+        $resolve->next($detectOs)->next($ensureDarwinHost)->next($ensureLinuxHost)->next($promptGpio);
+
+        $promptGpio->on('skip')->next($detectCuda);
+        $promptGpio->on('configure')
+            ->next($selectGpioImplementations)
+            ->next($ensurePosi)
+            ->next($selectPosixProtocols)
+            ->next($ensureFtdi)
+            ->next($selectFtdiProtocol)
+            ->next($queueGpio)
+            ->next($detectCuda);
+
+        $detectCuda->next($promptTubes);
 
         $promptTubes->on('skip')->next($plan);
         $promptTubes->on('configure')->next($promptProvider);

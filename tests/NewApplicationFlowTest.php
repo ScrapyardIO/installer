@@ -4,9 +4,12 @@ namespace ScrapyardIO\Installer\Tests;
 
 use PHPUnit\Framework\TestCase;
 use ScrapyardIO\Installer\ComposerProjectCreator;
+use ScrapyardIO\Installer\Enums\FtdiProtocolChoice;
+use ScrapyardIO\Installer\Enums\GpioImplementation;
 use ScrapyardIO\Installer\Enums\InstallActionType;
 use ScrapyardIO\Installer\Enums\NativeLibrary;
 use ScrapyardIO\Installer\Enums\OperatingSystemFamily;
+use ScrapyardIO\Installer\Enums\PosixGpioProtocol;
 use ScrapyardIO\Installer\Enums\SkeletonPackage;
 use ScrapyardIO\Installer\Enums\TubesAddonPackage;
 use ScrapyardIO\Installer\Enums\TubesGraphicsProvider;
@@ -2200,6 +2203,427 @@ class NewApplicationFlowTest extends TestCase
                 return 0;
             }
         };
+    }
+
+    public function test_gpio_framework_only_when_ics_yes_but_no_implementations(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-gpio-framework-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+        $targetName = 'gpio-app';
+        $targetPath = $tmp.DIRECTORY_SEPARATOR.$targetName;
+
+        $finder = new class extends ExecutableFinder
+        {
+            public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+            {
+                return '/usr/bin/composer';
+            }
+        };
+
+        $creator = new ComposerProjectCreator(
+            $finder,
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $runner = new ProcessRunner(
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => $targetName,
+                'actions' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [],
+                'want_tubes' => false,
+                'interactive' => false,
+                'cpu_architecture_override' => 'arm64',
+            ];
+
+            (new NewApplicationFlow(
+                new Filesystem,
+                $creator,
+                null,
+                null,
+                null,
+                null,
+                $runner,
+                $finder,
+                null,
+                null,
+                null,
+                $this->readyDarwinHost(),
+                null,
+                $this->readyLinuxHost(),
+            ))->run($shared);
+
+            $this->assertSame($targetPath, $shared['directory']);
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+            ], $shared['additional_packages']);
+            $require = $this->findAction($shared['actions'], InstallActionType::REQUIRE_COMPOSER_PACKAGES);
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+            ], $require['packages']);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    public function test_tubes_with_gpio_framework_auto_queues_phpdafruit_gfx_without_asking(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-tubes-gpio-phpdafruit-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+        $targetName = 'tubes-gpio-app';
+        $targetPath = $tmp.DIRECTORY_SEPARATOR.$targetName;
+
+        $finder = new class extends ExecutableFinder
+        {
+            public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+            {
+                return match ($name) {
+                    'composer' => '/usr/bin/composer',
+                    'pie' => '/usr/bin/pie',
+                    default => null,
+                };
+            }
+        };
+
+        $creator = new ComposerProjectCreator(
+            $finder,
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $runner = new ProcessRunner(
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => $targetName,
+                'actions' => [],
+                'additional_packages' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [],
+                'want_tubes' => true,
+                'tubes_provider' => TubesGraphicsProvider::METAL,
+                'want_tubes_addons' => false,
+                'os_family_override' => OperatingSystemFamily::DARWIN->value,
+                'interactive' => false,
+            ];
+
+            (new NewApplicationFlow(
+                new Filesystem,
+                $creator,
+                null,
+                null,
+                null,
+                static fn (string $extension): bool => false,
+                $runner,
+                $finder,
+                null,
+                null,
+                null,
+                $this->readyDarwinHost(),
+                null,
+                $this->readyLinuxHost(),
+            ))->run($shared);
+
+            $this->assertSame($targetPath, $shared['directory']);
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+                'scrapyard-io/tubes:^0.7.0',
+                'microscrap/metal-gfx:^0.7.0',
+                'microscrap/phpdafruit-gfx:^0.7.0',
+            ], $shared['additional_packages']);
+
+            $require = $this->findAction($shared['actions'], InstallActionType::REQUIRE_COMPOSER_PACKAGES);
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+                'scrapyard-io/tubes:^0.7.0',
+                'microscrap/metal-gfx:^0.7.0',
+                'microscrap/phpdafruit-gfx:^0.7.0',
+            ], $require['packages']);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    public function test_gpio_posix_plans_posi_extension_and_protocol_packages_before_tubes(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-gpio-posix-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+        $targetName = 'gpio-posix-app';
+
+        $commands = [];
+
+        $finder = new class extends ExecutableFinder
+        {
+            public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+            {
+                return match ($name) {
+                    'composer' => '/usr/bin/composer',
+                    'pie' => '/usr/bin/pie',
+                    default => null,
+                };
+            }
+        };
+
+        $creator = new ComposerProjectCreator(
+            $finder,
+            function (array $command, ?string $cwd = null) use (&$commands): Process {
+                $commands[] = ['cwd' => $cwd, 'command' => $command];
+
+                return $this->successfulProcess();
+            },
+        );
+
+        $runner = new ProcessRunner(
+            function (array $command, ?string $cwd = null) use (&$commands): Process {
+                $commands[] = ['cwd' => $cwd, 'command' => $command];
+
+                return $this->successfulProcess();
+            },
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => $targetName,
+                'actions' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [GpioImplementation::POSIX],
+                'gpio_posix_protocols' => [
+                    PosixGpioProtocol::UART,
+                    PosixGpioProtocol::I2C,
+                    PosixGpioProtocol::DIGITAL_IO,
+                    PosixGpioProtocol::SPI,
+                ],
+                'want_tubes' => false,
+                'interactive' => false,
+                'cpu_architecture_override' => 'arm64',
+                'os_family_override' => OperatingSystemFamily::LINUX->value,
+            ];
+
+            (new NewApplicationFlow(
+                new Filesystem,
+                $creator,
+                null,
+                null,
+                null,
+                static fn (string $extension): bool => false,
+                $runner,
+                $finder,
+                null,
+                null,
+                null,
+                $this->readyDarwinHost(),
+                null,
+                $this->readyLinuxHost(),
+            ))->run($shared);
+
+            $types = array_column($shared['actions'], 'type');
+            $this->assertSame(InstallActionType::INSTALL_PIE_EXTENSION->value, $types[0]);
+            $this->assertSame('posi', $shared['actions'][0]['extension']);
+            $this->assertSame('php-io-extensions/posi', $shared['actions'][0]['package']);
+
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+                'microscrap/posix:^0.7.0',
+                'microscrap/uart:^0.7.0',
+                'microscrap/i2c:^0.7.0',
+                'microscrap/gpio:^0.7.0',
+                'microscrap/spi:^0.7.0',
+            ], $shared['additional_packages']);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    public function test_gpio_ftdi_uart_mpsse_plans_ftdi_extension_and_packages(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-gpio-ftdi-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+        $targetName = 'gpio-ftdi-app';
+
+        $finder = new class extends ExecutableFinder
+        {
+            public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+            {
+                return match ($name) {
+                    'composer' => '/usr/bin/composer',
+                    'pie' => '/usr/bin/pie',
+                    default => null,
+                };
+            }
+        };
+
+        $creator = new ComposerProjectCreator(
+            $finder,
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $runner = new ProcessRunner(
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => $targetName,
+                'actions' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [GpioImplementation::FTDI],
+                'gpio_ftdi_protocol' => FtdiProtocolChoice::UART_MPSSE,
+                'want_tubes' => false,
+                'interactive' => false,
+                'cpu_architecture_override' => 'x86_64',
+            ];
+
+            (new NewApplicationFlow(
+                new Filesystem,
+                $creator,
+                null,
+                null,
+                null,
+                static fn (string $extension): bool => false,
+                $runner,
+                $finder,
+                null,
+                null,
+                null,
+                $this->readyDarwinHost(),
+                null,
+                $this->readyLinuxHost(),
+            ))->run($shared);
+
+            $this->assertSame('ftdi', $shared['actions'][0]['extension']);
+            $this->assertSame('php-io-extensions/ftdi', $shared['actions'][0]['package']);
+            $this->assertSame([
+                'scrapyard-io/gpio-framework:^0.7.0',
+                'microscrap/ftdi:^0.7.0',
+                'microscrap/mpsse:^0.7.0',
+            ], $shared['additional_packages']);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    public function test_gpio_posix_rejected_on_darwin_even_when_arm64(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-gpio-darwin-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+
+        $creator = new ComposerProjectCreator(
+            new class extends ExecutableFinder
+            {
+                public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+                {
+                    return '/usr/bin/composer';
+                }
+            },
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => 'darwin-posix',
+                'actions' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [GpioImplementation::POSIX],
+                'want_tubes' => false,
+                'interactive' => false,
+                'cpu_architecture_override' => 'arm64',
+                'os_family_override' => OperatingSystemFamily::DARWIN->value,
+            ];
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('non-Darwin arm64');
+
+            (new NewApplicationFlow(new Filesystem, $creator, null, null, null, null, null, null, null, null, null, $this->readyDarwinHost(), null, $this->readyLinuxHost()))->run($shared);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    public function test_gpio_posix_rejected_on_non_arm64(): void
+    {
+        $tmp = sys_get_temp_dir().'/scrapyard-installer-gpio-arch-'.uniqid('', true);
+        $this->assertTrue(mkdir($tmp));
+        $tmp = realpath($tmp) ?: $tmp;
+
+        $creator = new ComposerProjectCreator(
+            new class extends ExecutableFinder
+            {
+                public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+                {
+                    return '/usr/bin/composer';
+                }
+            },
+            fn (array $command, ?string $cwd = null): Process => $this->successfulProcess(),
+        );
+
+        $cwd = getcwd();
+        chdir($tmp);
+
+        try {
+            $shared = [
+                'name' => 'bad-arch',
+                'actions' => [],
+                'want_gpio' => true,
+                'gpio_implementations' => [GpioImplementation::POSIX],
+                'want_tubes' => false,
+                'interactive' => false,
+                'cpu_architecture_override' => 'x86_64',
+                'os_family_override' => OperatingSystemFamily::LINUX->value,
+            ];
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('non-Darwin arm64');
+
+            (new NewApplicationFlow(new Filesystem, $creator, null, null, null, null, null, null, null, null, null, $this->readyDarwinHost(), null, $this->readyLinuxHost()))->run($shared);
+        } finally {
+            chdir($cwd ?: __DIR__);
+            $this->removeTree($tmp);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $actions
+     * @return array<string, mixed>
+     */
+    private function findAction(array $actions, InstallActionType $type): array
+    {
+        foreach ($actions as $action) {
+            if (($action['type'] ?? null) === $type->value) {
+                return $action;
+            }
+        }
+
+        $this->fail('Expected action type '.$type->value.' was not planned.');
     }
 
     private function removeTree(string $path): void

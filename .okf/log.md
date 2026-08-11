@@ -1,7 +1,13 @@
 # Directory Update Log
 
+## 2026-08-11
+
+* **Update**: When Tubes is accepted and `gpio-framework` is already planned (`want_gpio` / `additional_packages` / require actions), auto-queue `microscrap/phpdafruit-gfx:^0.7.0` via `TubesPanelCompanionPackage` — no interview. Ships in **0.7.2**. Amended [node-orchestration](core/node-orchestration.md), [new-command](core/new-command.md).
+
 ## 2026-08-10
 
+* **Update**: POSIX GPIO gate narrowed to **non-Darwin arm64** (Darwin has no userland GPIO expose path). Multiselect omits POSIX on macOS; CLI/shared presets still reject with clear reason.
+* **Update**: Integrated Circuits / GPIO interview **before** CUDA detect + Tubes — confirm ICs → multiselect POSIX (arm64) / USB-to-Serial (FTDI) → posi/ftdi extensions → protocol prompts → queue `gpio-framework` (+ microscrap transports) ahead of display packages. CLI `--gpio` / `--no-gpio` / `--gpio-impl` / `--gpio-posix-protocols` / `--gpio-ftdi-protocol`. Installer bumped to **0.7.2**. [New command](core/new-command.md), [Node orchestration](core/node-orchestration.md), canvas + README mermaid.
 * **Update**: `NativeLibrary::CUDA_TOOLKIT` (`cuda-toolkit`) catalog entry — `isPresent` via `CudaToolkitDetector`; `ensure()` always throws (never installs). README Native libraries table + note that libs are required as needed per modules/provider; canvas enum list. [CUDA option hidden without Toolkit 12+](traps/cuda-toolkit-detect-only.md).
 * **Update**: README — Development section documents `.okf/` purpose (source-only knowledge for humans/agents; `export-ignore`); links index / orientation / core / conventions / traps / log.
 * **Update**: README — “Manual install sources” tables (host tools, native libs, php-io-extensions ecosystem overviews, microscrap / tubes companions).

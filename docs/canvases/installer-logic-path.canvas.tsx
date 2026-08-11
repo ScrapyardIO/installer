@@ -44,7 +44,7 @@ type GraphEdge = {
 };
 
 const SOURCE =
-  "Source: scrapyard-io/installer · bin 0.7.1 · NewApplicationFlow + PackagistReleaseWatcher";
+  "Source: scrapyard-io/installer · bin 0.7.2 · NewApplicationFlow + PackagistReleaseWatcher";
 
 const BOOT_NODES: GraphNode[] = [
   {
@@ -118,6 +118,48 @@ const FLOW_NODES: GraphNode[] = [
     label: "EnsureLinuxHost",
     detail: "Build tools → PIE (Linux)",
     kind: "ensure",
+  },
+  {
+    id: "promptGpio",
+    label: "PromptIntegratedCircuits",
+    detail: "ICs / sensors / LEDs? skip | configure",
+    kind: "branch",
+  },
+  {
+    id: "selectGpioImpl",
+    label: "SelectGpioImplementations",
+    detail: "POSIX (Linux arm64) · USB serial (FTDI)",
+    kind: "branch",
+  },
+  {
+    id: "ensurePosi",
+    label: "EnsurePosiExt",
+    detail: "PIE or Herd php-io-extensions/posi",
+    kind: "ensure",
+  },
+  {
+    id: "selectPosixProtocols",
+    label: "SelectPosixProtocols",
+    detail: "uart · i2c · digital-io · spi",
+    kind: "branch",
+  },
+  {
+    id: "ensureFtdi",
+    label: "EnsureFtdiExt",
+    detail: "PIE or Herd php-io-extensions/ftdi",
+    kind: "ensure",
+  },
+  {
+    id: "selectFtdiProtocol",
+    label: "SelectFtdiProtocol",
+    detail: "uart | uart-mpsse",
+    kind: "branch",
+  },
+  {
+    id: "queueGpio",
+    label: "QueueGpioPackages",
+    detail: "gpio-framework + microscrap transports",
+    kind: "plan",
   },
   {
     id: "detectCuda",
@@ -224,7 +266,7 @@ const FLOW_NODES: GraphNode[] = [
   {
     id: "queue",
     label: "QueueTubesPackages",
-    detail: "tubes + *-gfx → additional_packages",
+    detail: "tubes + *-gfx → additional_packages; +phpdafruit-gfx if gpio-framework already planned",
     kind: "plan",
   },
   {
@@ -269,7 +311,15 @@ const FLOW_EDGES: GraphEdge[] = [
   { from: "resolve", to: "detectOs" },
   { from: "detectOs", to: "darwinHost" },
   { from: "darwinHost", to: "linuxHost" },
-  { from: "linuxHost", to: "detectCuda" },
+  { from: "linuxHost", to: "promptGpio" },
+  { from: "promptGpio", to: "detectCuda", label: "skip" },
+  { from: "promptGpio", to: "selectGpioImpl", label: "configure" },
+  { from: "selectGpioImpl", to: "ensurePosi" },
+  { from: "ensurePosi", to: "selectPosixProtocols" },
+  { from: "selectPosixProtocols", to: "ensureFtdi" },
+  { from: "ensureFtdi", to: "selectFtdiProtocol" },
+  { from: "selectFtdiProtocol", to: "queueGpio" },
+  { from: "queueGpio", to: "detectCuda" },
   { from: "detectCuda", to: "promptTubes" },
   { from: "promptTubes", to: "planCreate", label: "skip" },
   { from: "promptTubes", to: "promptProvider", label: "configure" },
@@ -334,6 +384,13 @@ const SHARED_BEFORE_PROVIDER = [
   "detectOs",
   "darwinHost",
   "linuxHost",
+  "promptGpio",
+  "selectGpioImpl",
+  "ensurePosi",
+  "selectPosixProtocols",
+  "ensureFtdi",
+  "selectFtdiProtocol",
+  "queueGpio",
   "detectCuda",
   "promptTubes",
   "promptProvider",

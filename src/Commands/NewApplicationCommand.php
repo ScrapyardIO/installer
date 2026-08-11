@@ -5,7 +5,11 @@ namespace ScrapyardIO\Installer\Commands;
 use RuntimeException;
 use ScrapyardIO\Installer\ComposerProjectCreator;
 use ScrapyardIO\Installer\CudaToolkitDetector;
+use ScrapyardIO\Installer\Enums\CpuArchitecture;
+use ScrapyardIO\Installer\Enums\FtdiProtocolChoice;
+use ScrapyardIO\Installer\Enums\GpioImplementation;
 use ScrapyardIO\Installer\Enums\OperatingSystemFamily;
+use ScrapyardIO\Installer\Enums\PosixGpioProtocol;
 use ScrapyardIO\Installer\Enums\TubesAddonPackage;
 use ScrapyardIO\Installer\Enums\TubesGraphicsProvider;
 use ScrapyardIO\Installer\Exceptions\ComposerNotFoundException;
@@ -39,6 +43,29 @@ class NewApplicationCommand extends Command
     {
         $this
             ->addArgument('name', InputArgument::REQUIRED, 'The name (or path) of the application')
+            ->addOption('gpio', null, InputOption::VALUE_NONE, 'Install scrapyard-io/gpio-framework (Integrated Circuits path)')
+            ->addOption('no-gpio', null, InputOption::VALUE_NONE, 'Skip Integrated Circuits / GPIO setup')
+            ->addOption(
+                'gpio-impl',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Comma-separated GPIO implementations: posix,ftdi (posix requires non-Darwin arm64)',
+                null,
+            )
+            ->addOption(
+                'gpio-posix-protocols',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Comma-separated POSIX protocols: uart,i2c,digital-io,spi',
+                null,
+            )
+            ->addOption(
+                'gpio-ftdi-protocol',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'FTDI mode: uart | uart-mpsse',
+                null,
+            )
             ->addOption('tubes', null, InputOption::VALUE_NONE, 'Install scrapyard-io/tubes (defaults: Metal on macOS, OpenGL on Linux)')
             ->addOption('no-tubes', null, InputOption::VALUE_NONE, 'Skip the Tubes display framework')
             ->addOption(
@@ -107,10 +134,20 @@ class NewApplicationCommand extends Command
      */
     protected function buildSharedState(InputInterface $input): array
     {
+        $wantGpio = null;
+        $gpioImplementations = null;
+        $gpioPosixProtocols = null;
+        $gpioFtdiProtocol = null;
         $wantTubes = null;
         $tubesProvider = null;
         $wantTubesAddons = null;
         $tubesAddons = null;
+
+        $hasGpio = (bool) $input->getOption('gpio');
+        $hasNoGpio = (bool) $input->getOption('no-gpio');
+        $gpioImplOption = $input->getOption('gpio-impl');
+        $gpioPosixProtocolsOption = $input->getOption('gpio-posix-protocols');
+        $gpioFtdiProtocolOption = $input->getOption('gpio-ftdi-protocol');
 
         $hasTubes = (bool) $input->getOption('tubes');
         $hasNoTubes = (bool) $input->getOption('no-tubes');
@@ -118,12 +155,55 @@ class NewApplicationCommand extends Command
         $hasNoTubesAddons = (bool) $input->getOption('no-tubes-addons');
         $addonsOption = $input->getOption('tubes-addons');
 
+        if ($hasGpio && $hasNoGpio) {
+            throw new RuntimeException('Options --gpio and --no-gpio cannot be combined.');
+        }
+
         if ($hasTubes && $hasNoTubes) {
             throw new RuntimeException('Options --tubes and --no-tubes cannot be combined.');
         }
 
         if ($hasNoTubesAddons && is_string($addonsOption) && $addonsOption !== '') {
             throw new RuntimeException('Options --tubes-addons and --no-tubes-addons cannot be combined.');
+        }
+
+        if ($hasNoGpio) {
+            $wantGpio = false;
+            $gpioImplementations = [];
+            $gpioPosixProtocols = [];
+            $gpioFtdiProtocol = null;
+        }
+
+        if ($hasGpio) {
+            $wantGpio = true;
+            $gpioImplementations ??= [];
+        }
+
+        if (is_string($gpioImplOption)) {
+            $wantGpio = true;
+            $gpioImplementations = $this->parseGpioImplementationsCsv($gpioImplOption);
+        }
+
+        if (is_string($gpioPosixProtocolsOption)) {
+            $wantGpio = true;
+            $gpioPosixProtocols = $this->parsePosixProtocolsCsv($gpioPosixProtocolsOption);
+
+            if (is_null($gpioImplementations)) {
+                $gpioImplementations = [GpioImplementation::POSIX];
+            } elseif (! $this->listHasImplementation($gpioImplementations, GpioImplementation::POSIX)) {
+                $gpioImplementations[] = GpioImplementation::POSIX;
+            }
+        }
+
+        if (is_string($gpioFtdiProtocolOption) && $gpioFtdiProtocolOption !== '') {
+            $wantGpio = true;
+            $gpioFtdiProtocol = $this->parseFtdiProtocol($gpioFtdiProtocolOption);
+
+            if (is_null($gpioImplementations)) {
+                $gpioImplementations = [GpioImplementation::FTDI];
+            } elseif (! $this->listHasImplementation($gpioImplementations, GpioImplementation::FTDI)) {
+                $gpioImplementations[] = GpioImplementation::FTDI;
+            }
         }
 
         if ($hasNoTubes) {
@@ -184,6 +264,10 @@ class NewApplicationCommand extends Command
             throw new RuntimeException('Tubes add-ons require Tubes. Pass --tubes (or omit --no-tubes).');
         }
 
+        if (! $input->isInteractive() && is_null($wantGpio)) {
+            $wantGpio = false;
+        }
+
         if (! $input->isInteractive() && is_null($wantTubes)) {
             $wantTubes = false;
         }
@@ -193,17 +277,134 @@ class NewApplicationCommand extends Command
             $tubesAddons = [];
         }
 
+        if ($wantGpio === true && is_array($gpioImplementations)) {
+            $os = OperatingSystemFamily::detect();
+            $architecture = CpuArchitecture::detect();
+
+            foreach ($gpioImplementations as $implementation) {
+                if (! $implementation->isSelectableOn($os, $architecture)) {
+                    throw new RuntimeException(
+                        $implementation->unavailableReason($os, $architecture)
+                            ?? sprintf(
+                                'GPIO implementation [%s] is not available on this host.',
+                                $implementation->value,
+                            ),
+                    );
+                }
+            }
+        }
+
         return [
             'name' => rtrim((string) $input->getArgument('name'), '/\\'),
             'actions' => [],
             'additional_packages' => [],
             'interactive' => $input->isInteractive(),
+            'want_gpio' => $wantGpio,
+            'gpio_implementations' => $gpioImplementations,
+            'gpio_posix_protocols' => $gpioPosixProtocols,
+            'gpio_ftdi_protocol' => $gpioFtdiProtocol,
             'want_tubes' => $wantTubes,
             'tubes_provider' => $tubesProvider,
             'want_tubes_addons' => $wantTubesAddons,
             'tubes_addons' => $tubesAddons,
             'cuda_available' => (new CudaToolkitDetector)->isAvailable(),
         ];
+    }
+
+    /**
+     * @return list<GpioImplementation>
+     */
+    protected function parseGpioImplementationsCsv(string $csv): array
+    {
+        $values = array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', $csv),
+        )));
+
+        $implementations = [];
+
+        foreach ($values as $value) {
+            $implementation = GpioImplementation::tryFrom($value);
+
+            if (is_null($implementation)) {
+                throw new RuntimeException(sprintf(
+                    'Unknown GPIO implementation [%s]. Available: %s',
+                    $value,
+                    implode(', ', array_map(
+                        static fn (GpioImplementation $case): string => $case->value,
+                        GpioImplementation::cases(),
+                    )),
+                ));
+            }
+
+            $implementations[$implementation->value] = $implementation;
+        }
+
+        return array_values($implementations);
+    }
+
+    /**
+     * @return list<PosixGpioProtocol>
+     */
+    protected function parsePosixProtocolsCsv(string $csv): array
+    {
+        $values = array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', $csv),
+        )));
+
+        $protocols = [];
+
+        foreach ($values as $value) {
+            $protocol = PosixGpioProtocol::tryFrom($value);
+
+            if (is_null($protocol)) {
+                throw new RuntimeException(sprintf(
+                    'Unknown POSIX GPIO protocol [%s]. Available: %s',
+                    $value,
+                    implode(', ', array_map(
+                        static fn (PosixGpioProtocol $case): string => $case->value,
+                        PosixGpioProtocol::cases(),
+                    )),
+                ));
+            }
+
+            $protocols[$protocol->value] = $protocol;
+        }
+
+        return array_values($protocols);
+    }
+
+    protected function parseFtdiProtocol(string $value): FtdiProtocolChoice
+    {
+        $choice = FtdiProtocolChoice::tryFrom(strtolower(trim($value)));
+
+        if (is_null($choice)) {
+            throw new RuntimeException(sprintf(
+                'Unknown --gpio-ftdi-protocol [%s]. Available: %s',
+                $value,
+                implode(', ', array_map(
+                    static fn (FtdiProtocolChoice $case): string => $case->value,
+                    FtdiProtocolChoice::cases(),
+                )),
+            ));
+        }
+
+        return $choice;
+    }
+
+    /**
+     * @param  list<GpioImplementation>  $implementations
+     */
+    protected function listHasImplementation(array $implementations, GpioImplementation $needle): bool
+    {
+        foreach ($implementations as $implementation) {
+            if ($implementation === $needle) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
